@@ -959,11 +959,13 @@ end
 
 local zoomDelayStart = getTime()
 
-function utils.decZoomLevel(conf,status,zoomLevels)
-  if getTime() - zoomDelayStart < conf.mapWheelChannelDelay*10 then
+function utils.decZoomLevel(conf,status,zoomLevels,rotary)
+  if not rotary and getTime() - zoomDelayStart < conf.mapWheelChannelDelay*10 then
     return status.mapZoomLevel
   end
-  zoomDelayStart = getTime()
+  if not rotary then
+    zoomDelayStart = getTime()
+  end
   local newZoom = status.mapZoomLevel == nil and conf.mapZoomLevel or status.mapZoomLevel
   while newZoom > conf.mapZoomMin
   do
@@ -979,11 +981,13 @@ function utils.decZoomLevel(conf,status,zoomLevels)
   return utils.validateZoomLevel(newZoom,conf,status,zoomLevels)
 end
 
-function utils.incZoomLevel(conf,status,zoomLevels)
-  if getTime() - zoomDelayStart < conf.mapWheelChannelDelay*10 then
+function utils.incZoomLevel(conf,status,zoomLevels,rotary)
+  if not rotary and getTime() - zoomDelayStart < conf.mapWheelChannelDelay*10 then
     return status.mapZoomLevel
   end
-  zoomDelayStart = getTime()
+  if not rotary then
+    zoomDelayStart = getTime()
+  end
   local newZoom = status.mapZoomLevel == nil and conf.mapZoomLevel or status.mapZoomLevel
   while newZoom < conf.mapZoomMax
   do
@@ -1046,7 +1050,7 @@ end
 local slowTimer = getTime()
 
 -- Called when script is visible
-local function drawFullScreen(widget)
+local function drawFullScreen(widget, event)
   if getTime() - slowTimer > 50 then
     -- check if current widget page changed
     slowTimer = getTime()
@@ -1054,11 +1058,21 @@ local function drawFullScreen(widget)
 
   backgroundTasks(widget)
 
+  if event ~= nil and (event == EVT_ROT_RIGHT or event == EVT_ROT_LEFT) then
+    local zoomLevels = customSensors and customSensors.zoomLevels
+    local zoomIn = event == EVT_ROT_RIGHT
+    -- GMapCatcher numbers its zoom levels in the opposite direction to Google.
+    local decrease = zoomIn == (conf.mapProvider == 1)
+    local step = decrease and utils.decZoomLevel or utils.incZoomLevel
+    status.mapZoomLevel = step(conf,status,zoomLevels,true)
+  end
+
   lcd.setColor(CUSTOM_COLOR, utils.colors.darkgrey)
   lcd.clear(CUSTOM_COLOR)
 
   if layout ~= nil then
-    if not libs.drawLib.drawNoGPSData(status, telemetry, utils) then
+    local hasPilotPosition = libs.mapLib.updatePilotPosition()
+    if hasPilotPosition or not libs.drawLib.drawNoGPSData() then
       layout.draw(widget,battery,alarms,frame,customSensors, gpsStatuses,leftPanel,centerPanel,rightPanel)
     end
   else
@@ -1071,12 +1085,12 @@ local function drawFullScreen(widget)
   loadCycle=(loadCycle+1)%8
 end
 
-function refresh(widget)
+function refresh(widget, event)
   if widget.zone.h < (LCD_H*0.9) then
     fullScreenRequired(widget)
     return
   end
-  drawFullScreen(widget)
+  drawFullScreen(widget, event)
 end
 
 return { name="YaapuMaps", options=options, create=create, update=update, background=background, refresh=refresh }

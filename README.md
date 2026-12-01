@@ -61,6 +61,21 @@ Up to 10 user selected sensor values can be displayed on screen
 
 ![image](https://user-images.githubusercontent.com/30294218/204130835-7dd48f63-028f-4232-90af-2cbd58c47f69.png)
 
+## Map controls and pilot position
+
+On EdgeTX, open the widget in interactive full screen mode to use the radio's
+rotary encoder. Turn right to zoom in and left to zoom out, one available
+level per detent. The emulated wheel channel can still be used.
+
+On radios that expose an internal GPS through `getTxGPS()`, a pilot icon
+shows the radio's position within the map. A **?** over the icon marks
+the last known pilot position after the radio loses its fix. The map centers on the pilot
+until it has an aircraft GPS position. The aircraft home marker and trail
+continue to use aircraft telemetry.
+
+GMapCatcher prefers PNG tiles. If a PNG is missing or unreadable, the widget
+tries a JPG with the same name, then the older packed JPG layout.
+
 ## Installation and configuration
 
 For installation and configuration please check the [wiki](https://github.com/yaapu/HorusMappingWidget/wiki)
