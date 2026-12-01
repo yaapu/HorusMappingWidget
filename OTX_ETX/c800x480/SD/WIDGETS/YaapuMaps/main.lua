@@ -1017,7 +1017,8 @@ local function drawFullScreen(widget, event)
   lcd.clear(CUSTOM_COLOR)
 
   if layout ~= nil then
-    if not libs.drawLib.drawNoGPSData(status, telemetry, utils) then
+    local hasPilotPosition = libs.mapLib.updatePilotPosition()
+    if hasPilotPosition or not libs.drawLib.drawNoGPSData() then
       layout.draw(widget,battery,alarms,frame,customSensors, gpsStatuses,leftPanel,centerPanel,rightPanel)
     end
   else

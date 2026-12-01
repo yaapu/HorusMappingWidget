@@ -33,6 +33,10 @@ local ver, radio, maj, minor, rev = getVersion()
 
 -- map support
 local posUpdated = false
+local pilotLat, pilotLon
+local pilotHasFix = false
+local lastPilotUpdate
+local centeredOnAircraft
 local myScreenX, myScreenY
 local homeScreenX, homeScreenY
 local estimatedHomeScreenX, estimatedHomeScreenY
@@ -373,7 +377,7 @@ local function getScreenCoordinates(minX,minY,tile_x,tile_y,offset_x,offset_y,le
   local tile_path = tiles_to_path(tile_x, tile_y, level)
   local tcache = tiles_path_to_idx[tile_path]
   if tcache ~= nil then
-    if tiles[tcache[1]] ~= nil then
+    if tiles[tcache[1]] == tile_path then
       -- ok it's on screen
       return minX + (tcache[2]-1)*100 + offset_x, minY + (tcache[3]-1)*100 + offset_y
     end
@@ -424,6 +428,21 @@ local function setupMaps(x, y, level, tiles_x, tiles_y)
   end
 end
 
+function mapLib.updatePilotPosition()
+  local now = getTime()
+  if type(getTxGPS) == "function" and (lastPilotUpdate == nil or now - lastPilotUpdate > 50) then
+    lastPilotUpdate = now
+    local gps = getTxGPS()
+    pilotHasFix = type(gps) == "table" and gps.fix == true and
+      type(gps.lat) == "number" and gps.lat >= MinLatitude and gps.lat <= MaxLatitude and
+      type(gps.lon) == "number" and gps.lon >= MinLongitude and gps.lon <= MaxLongitude
+    if pilotHasFix then
+      pilotLat, pilotLon = gps.lat, gps.lon
+    end
+  end
+  return pilotLat ~= nil
+end
+
 function mapLib.drawMap(widget, x, y, w, h, level, tiles_x, tiles_y)
   setupMaps(x, y, level, tiles_x, tiles_y)
 
@@ -436,26 +455,35 @@ function mapLib.drawMap(widget, x, y, w, h, level, tiles_x, tiles_y)
   local minX = math.max(0, x)
   local maxX = math.min(LCD_W, math.min(x+w, minX+TILES_X*100))
 
-  if telemetry.lat ~= nil and telemetry.lon ~= nil then
-    -- position update
-    if getTime() - lastPosUpdate > 50 then
-      posUpdated = true
-      lastPosUpdate = getTime()
-      -- current vehicle tile coordinates
-      tile_x,tile_y,offset_x,offset_y = coord_to_tiles(telemetry.lat,telemetry.lon,level)
-      -- viewport relative coordinates
-      myScreenX,myScreenY = getScreenCoordinates(minX,minY,tile_x,tile_y,offset_x,offset_y,level)
-      -- check if offscreen, and increase border on X axis
-      local myCode = libs.drawLib.computeOutCode(myScreenX, myScreenY, minX+25, minY+25, maxX-25, maxY-25);
+  local hasAircraft = telemetry.lat ~= nil and telemetry.lon ~= nil
+  local centerLat = hasAircraft and telemetry.lat or pilotLat
+  local centerLon = hasAircraft and telemetry.lon or pilotLon
+  if centerLat == nil then
+    return
+  end
 
-      -- center vehicle on screen
-      if myCode > 0 then
-        loadAndCenterTiles(tile_x, tile_y, offset_x, offset_y, TILES_X, TILES_Y, level)
-        -- after centering screen position needs to be computed again
-        tile_x,tile_y,offset_x,offset_y = coord_to_tiles(telemetry.lat,telemetry.lon,level)
-        myScreenX,myScreenY = getScreenCoordinates(minX,minY,tile_x,tile_y,offset_x,offset_y,level)
-      end
+  local centerChanged = centeredOnAircraft ~= hasAircraft or #tiles == 0
+  local now = getTime()
+  if centerChanged or now - lastPosUpdate > 50 then
+    lastPosUpdate = now
+    local centerX,centerY,offsetX,offsetY = coord_to_tiles(centerLat,centerLon,level)
+    local screenX,screenY = getScreenCoordinates(minX,minY,centerX,centerY,offsetX,offsetY,level)
+    if centerChanged or libs.drawLib.computeOutCode(screenX,screenY,minX+25,minY+25,maxX-25,maxY-25) > 0 then
+      loadAndCenterTiles(centerX,centerY,offsetX,offsetY,TILES_X,TILES_Y,level)
+      screenX,screenY = getScreenCoordinates(minX,minY,centerX,centerY,offsetX,offsetY,level)
     end
+    centeredOnAircraft = hasAircraft
+    posUpdated = hasAircraft
+    if hasAircraft then
+      tile_x,tile_y,offset_x,offset_y = centerX,centerY,offsetX,offsetY
+      myScreenX,myScreenY = screenX,screenY
+    end
+  end
+
+  lcd.setColor(CUSTOM_COLOR,utils.colors.yellow)
+  drawTiles(TILES_X,minX,maxX,minY,maxY,CUSTOM_COLOR,level)
+
+  if hasAircraft then
     -- home position update
     if getTime() - lastHomePosUpdate > 25 and posUpdated then
       lastHomePosUpdate = getTime()
@@ -484,10 +512,6 @@ function mapLib.drawMap(widget, x, y, w, h, level, tiles_x, tiles_y)
         sampleCount = sampleCount+1
         sample = sampleCount%conf.mapTrailDots
     end
-
-    -- draw map tiles
-    lcd.setColor(CUSTOM_COLOR,utils.colors.yellow)
-    drawTiles(TILES_X,minX,maxX,minY,maxY,CUSTOM_COLOR,level)
 
     -- draw home
     if telemetry.homeLat ~= nil and telemetry.homeLon ~= nil and homeScreenX ~= nil then
@@ -519,7 +543,27 @@ function mapLib.drawMap(widget, x, y, w, h, level, tiles_x, tiles_y)
       end
     end
   end
-  if telemetry.lat ~= nil and telemetry.lon ~= nil then
+
+  if pilotLat ~= nil then
+    local px,py,ox,oy = coord_to_tiles(pilotLat,pilotLon,level)
+    local x,y = getScreenCoordinates(minX,minY,px,py,ox,oy,level)
+    local pilotColor = pilotHasFix and utils.colors.yellow or utils.colors.darkyellow
+    if libs.drawLib.computeOutCode(x,y,minX+6,minY+8,maxX-24,maxY-8) == 0 then
+      lcd.setColor(CUSTOM_COLOR,pilotColor)
+      lcd.drawFilledRectangle(x-5,y-5,11,11,CUSTOM_COLOR)
+      lcd.setColor(CUSTOM_COLOR,utils.colors.black)
+      lcd.drawFilledRectangle(x-3,y-3,7,7,CUSTOM_COLOR)
+      lcd.setColor(CUSTOM_COLOR,pilotColor)
+      lcd.drawText(x+8,y-7,pilotHasFix and "P" or "P?",SMLSIZE+CUSTOM_COLOR)
+    end
+    if not hasAircraft then
+      lcd.setColor(CUSTOM_COLOR,pilotColor)
+      lcd.drawText(maxX-6,maxY-21,(pilotHasFix and "P " or "P? ")..
+        utils.decToDMSFull(pilotLat).." "..utils.decToDMSFull(pilotLon,pilotLat),SMLSIZE+CUSTOM_COLOR+RIGHT)
+    end
+  end
+
+  if hasAircraft then
     lcd.drawBitmap(utils.getBitmap("maps_box"), 0, minY+7)
     lcd.drawBitmap(utils.getBitmap("maps_box"), 0, minY+23)
     -- label
