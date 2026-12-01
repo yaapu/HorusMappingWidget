@@ -73,6 +73,9 @@ pilot position after the radio loses its fix. The map centers on the pilot
 until it has an aircraft GPS position. The aircraft home marker and trail
 continue to use aircraft telemetry.
 
+GMapCatcher prefers PNG tiles. If a PNG is missing or unreadable, the widget
+tries a JPG with the same name, then the older packed JPG layout.
+
 ## Installation and configuration
 
 For installation and configuration please check the [wiki](https://github.com/yaapu/HorusMappingWidget/wiki)

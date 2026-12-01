@@ -190,14 +190,28 @@ local function qgis_tiles_to_path(tile_x, tile_y, level)
 end
 
 local function getTileBitmap(tilePath)
-  local fullPath = string.format("/IMAGES/yaapu/maps/%s%s", conf.mapType, tilePath)
+  local mapRoot = "/IMAGES/yaapu/maps/"..conf.mapType
   -- check cache
   if mapBitmapByPath[tilePath] ~= nil then
     return mapBitmapByPath[tilePath]
   end
 
-  local bmp = Bitmap.open(fullPath)
-  local w,h = Bitmap.getSize(bmp)
+  local bmp = Bitmap.open(mapRoot..tilePath)
+  local w = Bitmap.getSize(bmp)
+  if w == 0 and conf.mapProvider == 1 and tilePath:sub(-4) == ".png" then
+    bmp = Bitmap.open(mapRoot..tilePath:sub(1,-5)..".jpg")
+    w = Bitmap.getSize(bmp)
+    if w == 0 then
+      -- Older packs put the Y index in a directory and use the full Y in the filename.
+      local prefix, yGroup, yIndex = tilePath:match("^(.*)/(%-?%d+)/s_(%d+)%.png$")
+      if yGroup ~= nil then
+        local tileY = tonumber(yGroup)*1024 + tonumber(yIndex)
+        local packedPath = string.format("%s/%s/%s/s_%d.jpg", prefix, yGroup, yIndex, tileY)
+        bmp = Bitmap.open(mapRoot..packedPath)
+        w = Bitmap.getSize(bmp)
+      end
+    end
+  end
 
   if w > 0 then
     mapBitmapByPath[tilePath] = bmp
