@@ -67,9 +67,9 @@ On EdgeTX, open the widget in interactive full screen mode to use the radio's
 rotary encoder. Turn right to zoom in and left to zoom out, one available
 level per detent. The emulated wheel channel can still be used.
 
-On radios that expose an internal GPS through `getTxGPS()`, **P** marks the
-pilot when that position is within the map. **P?** indicates the last known
-pilot position after the radio loses its fix. The map centers on the pilot
+On radios that expose an internal GPS through `getTxGPS()`, a pilot icon
+shows the radio's position within the map. A **?** over the icon marks
+the last known pilot position after the radio loses its fix. The map centers on the pilot
 until it has an aircraft GPS position. The aircraft home marker and trail
 continue to use aircraft telemetry.
 

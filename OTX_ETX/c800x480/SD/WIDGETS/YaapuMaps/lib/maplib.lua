@@ -562,13 +562,14 @@ function mapLib.drawMap(widget, x, y, w, h, level, tiles_x, tiles_y)
     local px,py,ox,oy = coord_to_tiles(pilotLat,pilotLon,level)
     local x,y = getScreenCoordinates(minX,minY,px,py,ox,oy,level)
     local pilotColor = pilotHasFix and utils.colors.yellow or utils.colors.darkyellow
-    if libs.drawLib.computeOutCode(x,y,minX+6,minY+8,maxX-24,maxY-8) == 0 then
-      lcd.setColor(CUSTOM_COLOR,pilotColor)
-      lcd.drawFilledRectangle(x-5,y-5,11,11,CUSTOM_COLOR)
-      lcd.setColor(CUSTOM_COLOR,utils.colors.black)
-      lcd.drawFilledRectangle(x-3,y-3,7,7,CUSTOM_COLOR)
-      lcd.setColor(CUSTOM_COLOR,pilotColor)
-      lcd.drawText(x+8,y-7,pilotHasFix and "P" or "P?",SMLSIZE+CUSTOM_COLOR)
+    if libs.drawLib.computeOutCode(x,y,minX+12,minY+12,maxX-12,maxY-12) == 0 then
+      lcd.drawBitmap(utils.getBitmap("pilot24"),x-12,y-12)
+      if not pilotHasFix then
+        lcd.setColor(CUSTOM_COLOR,utils.colors.black)
+        lcd.drawFilledRectangle(x+4,y+1,8,11,CUSTOM_COLOR)
+        lcd.setColor(CUSTOM_COLOR,utils.colors.yellow)
+        lcd.drawText(x+4,y+1,"?",SMLSIZE+CUSTOM_COLOR)
+      end
     end
     if not hasAircraft then
       lcd.setColor(CUSTOM_COLOR,pilotColor)
